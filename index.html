@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -75,11 +74,34 @@ p{color:var(--muted)}
   padding:13px;border-radius:10px;color:#c5d5ef;
   font-size:13px;line-height:1.8
 }
+.training-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;margin:12px 0
+}
+.training-card{
+  background:#0b1424;border:1px solid var(--border);
+  border-radius:12px;padding:14px;min-width:0
+}
+.training-card .metric{
+  font-size:21px;margin:8px 0;overflow-wrap:anywhere
+}
+.training-table{
+  width:100%;border-collapse:collapse;font-size:12px;margin-top:12px
+}
+.training-table th,.training-table td{
+  padding:10px 7px;border-bottom:1px solid var(--border);
+  text-align:center
+}
+.training-table th{color:var(--muted);font-weight:normal}
+.training-live{color:var(--red)}
+.training-idle{color:var(--green)}
 footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}
 @media(max-width:750px){
   body{padding:13px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .predictions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .training-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .training-table{font-size:11px}
   .metric{font-size:21px}
 }
 </style>
@@ -182,6 +204,67 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}
   </div>
 </section>
 
+<section class="panel">
+  <h2>لوحة تدريب الذكاء الاصطناعي</h2>
+  <div class="notice" id="trainingMessage">جارٍ تحميل بيانات التدريب...</div>
+
+  <div class="training-grid">
+    <div class="training-card">
+      <div class="metric-label">عينات البيانات</div>
+      <div class="metric" id="trainingSamples">—</div>
+      <div class="small">لقطات Futures المستخدمة</div>
+    </div>
+
+    <div class="training-card">
+      <div class="metric-label">عدد الخصائص</div>
+      <div class="metric" id="trainingFeatures">—</div>
+      <div class="small">خصائص التحليل</div>
+    </div>
+
+    <div class="training-card">
+      <div class="metric-label">التدريب المباشر</div>
+      <div class="metric training-live" id="trainingLive">—</div>
+      <div class="small">حالة التعلم الآن</div>
+    </div>
+
+    <div class="training-card">
+      <div class="metric-label">صفقات الاختبار 5 دقائق</div>
+      <div class="metric" id="trainingTrades">—</div>
+      <div class="small">اختبار تاريخي غير متداخل</div>
+    </div>
+
+    <div class="training-card">
+      <div class="metric-label">متوسط العائد الخام 5 دقائق</div>
+      <div class="metric" id="trainingReturn">—</div>
+      <div class="small">قبل الرسوم والانزلاق</div>
+    </div>
+
+    <div class="training-card">
+      <div class="metric-label">آخر بيانات Futures</div>
+      <div class="metric" id="trainingLastEvent">—</div>
+      <div class="small">توقيت UTC</div>
+    </div>
+  </div>
+
+  <h2>حالة النماذج ونتائج الاختبار</h2>
+  <table class="training-table">
+    <thead>
+      <tr>
+        <th>المدة</th>
+        <th>النموذج</th>
+        <th>عدد الاختبارات</th>
+        <th>متوسط العائد الخام</th>
+      </tr>
+    </thead>
+    <tbody id="trainingRows">
+      <tr><td colspan="4">جارٍ التحميل...</td></tr>
+    </tbody>
+  </table>
+
+  <p class="small">هذه نتائج تجريبية تاريخية وليست أرباحاً محققة أو إشارات تداول. لا يوجد تدريب مباشر أو تداول آلي مفعّل حالياً.</p>
+  <div class="small" id="trainingUpdated">بانتظار التحديث...</div>
+</section>
+
 <footer>BTC Early Signal · مراقبة السوق مستمرة عبر الخادم</footer>
 </main>
 
@@ -278,13 +361,66 @@ async function updateModels(){
   }
 }
 
+async function updateTraining(){
+  try{
+    const d=await get("/training/status");
+    if(d.status !== "ok") throw new Error(d.error || "Training API error");
+
+    $("trainingMessage").textContent = d.message || "تم تحميل حالة التدريب.";
+    $("trainingSamples").textContent = number(d.dataset?.samples,0);
+    $("trainingFeatures").textContent = number(d.dataset?.features,0);
+    $("trainingLive").textContent = d.live_training_active ? "نشط" : "غير نشط — اختبار تجريبي";
+    $("trainingLive").className = "metric " + (d.live_training_active ? "training-idle" : "training-live");
+    $("trainingLastEvent").textContent = d.services?.last_futures_event ? time(d.services.last_futures_event) : "—";
+
+    const exp = d.last_experiment || {};
+    const counts = exp.online_trade_counts || {};
+    const returns = exp.online_average_gross_bps || {};
+
+    $("trainingTrades").textContent = number(counts["300"],0);
+    $("trainingReturn").textContent = returns["300"] == null
+      ? "—"
+      : number(returns["300"],3) + " bps";
+
+    const labels = {
+      "30":"30 ثانية",
+      "60":"دقيقة",
+      "120":"دقيقتان",
+      "180":"3 دقائق",
+      "300":"5 دقائق"
+    };
+
+    $("trainingRows").innerHTML = [30,60,120,180,300].map(h=>{
+      const model = (d.models || []).find(m=>m.horizon_seconds===h);
+      const available = !!model?.available;
+      const ret = returns[String(h)];
+
+      return `<tr>
+        <td>${labels[String(h)]}</td>
+        <td style="color:${available?'var(--green)':'var(--red)'}">${available?'محفوظ':'غير متاح'}</td>
+        <td>${number(counts[String(h)],0)}</td>
+        <td>${ret==null?'—':number(ret,3)+' bps'}</td>
+      </tr>`;
+    }).join("");
+
+    $("trainingUpdated").textContent =
+      "آخر تحديث للوحة: " + new Date().toLocaleTimeString("de-DE");
+
+  }catch(e){
+    $("trainingMessage").textContent =
+      "تعذر تحميل بيانات التدريب: " + e.message;
+  }
+}
+
 async function refresh(){
   await Promise.all([
     updateStatus(),
     updateCollector(),
     updateOrderbook(),
-    updateModels()
+    updateModels(),
+    updateTraining()
   ]);
+
   $("updated").textContent=new Date().toLocaleTimeString("de-DE");
 }
 
