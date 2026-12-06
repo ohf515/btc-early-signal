@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BTC Early Signal — لوحة السوق</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a1020; --panel:#111a2f; --panel2:#16213a; --line:#23314f;
+  --text:#e6ecf8; --muted:#8fa0c0;
+  --up:#22c55e; --down:#ef4444; --info:#38bdf8; --warn:#f59e0b;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-padding-top:70px}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+  line-height:1.7;font-size:15px;
+  padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);
+}
+.num{font-family:"IBM Plex Sans","Segoe UI",Arial,sans-serif;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;display:inline-block}
+header{
+  position:sticky;top:0;z-index:10;background:rgba(10,16,32,.92);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+  padding:env(safe-area-inset-top,0) 16px 0;
+}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+.brand{font-weight:700;font-size:17px}
+.brand small{color:var(--muted);font-weight:400;margin-inline-start:8px}
+.conn{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.conn.ok .dot{background:var(--up)} .conn.bad .dot{background:var(--down)} .conn.stale .dot{background:var(--warn)}
+nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{
+  white-space:nowrap;color:var(--muted);text-decoration:none;font-size:14px;
+  padding:6px 12px;border-radius:8px;border:1px solid transparent;
+}
+nav a[aria-current="page"]{color:var(--text);background:var(--panel2);border-color:var(--line)}
+nav a:focus-visible,button:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.panel h2{font-size:14px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.hint{color:var(--muted);font-size:12.5px;margin-top:8px}
+.hero{display:grid;gap:12px;grid-template-columns:1fr}
+.price{font-size:clamp(40px,11vw,64px);font-weight:600;line-height:1.1}
+.price.up{color:var(--up)} .price.down{color:var(--down)}
+.chg{font-size:20px;font-weight:600}
+.up{color:var(--up)} .down{color:var(--down)} .info{color:var(--info)} .warn{color:var(--warn)}
+.stats{grid-template-columns:1fr 1fr}
+.stat .v{font-size:22px;font-weight:600}
+.stat .v.small{font-size:15px;font-weight:500}
+#chartbox{position:relative;touch-action:pan-y}
+svg#chart{width:100%;height:240px;display:block}
+.tip{position:absolute;top:6px;inset-inline-start:8px;font-size:12.5px;color:var(--muted);pointer-events:none}
+.banner{border:1px solid var(--warn);background:rgba(245,158,11,.08);color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:14px;display:none}
+.banner.on{display:block}
+.pending{border:1px dashed var(--line);border-radius:10px;padding:18px;color:var(--muted)}
+.pending b{color:var(--text);display:block;margin-bottom:4px}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:0 8px;color:var(--info);margin-inline-start:6px}
+.horizons{grid-template-columns:1fr}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px}
+dt{color:var(--muted)}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 14px;cursor:pointer}
+footer{max-width:1100px;margin:0 auto;padding:8px 16px 28px;color:var(--muted);font-size:12.5px}
+@media(min-width:760px){
+  .hero{grid-template-columns:1.2fr 1fr}
+  .stats{grid-template-columns:1fr 1fr 1fr 1fr}
+  .horizons{grid-template-columns:repeat(3,1fr)}
+  svg#chart{height:300px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">BTC Early Signal<small>BTC/USDT</small></div>
+    <div id="conn" class="conn" role="status" aria-live="polite"><span class="dot"></span><span id="connText">جارٍ الاتصال…</span></div>
+  </div>
+  <nav id="nav" aria-label="أقسام المنصة"></nav>
+</header>
+
+<main>
+  <div id="banner" class="banner" role="alert"></div>
+
+  <!-- 1. لوحة السوق -->
+  <section class="view" id="v-market">
+    <div class="hero">
+      <div class="panel">
+        <h2>سعر BTC/USDT الحالي</h2>
+        <div id="price" class="price"><span class="num">—</span></div>
+        <div id="chg" class="chg"><span class="num">—</span></div>
+        <p class="hint">التغير خلال آخر 24 ساعة. الأخضر يعني صعوداً والأحمر هبوطاً مقارنةً بسعر قبل 24 ساعة.</p>
+      </div>
+      <div class="grid stats">
+        <div class="panel stat"><h2>حجم التداول (24س)</h2><div class="v"><span id="vol" class="num">—</span></div><p class="hint">إجمالي ما جرى تداوله خلال 24 ساعة، كما يعيده الخادم.</p></div>
+        <div class="panel stat"><h2>أعلى سعر (24س)</h2><div class="v small" id="hi">غير متاح بعد</div><p class="hint">تأتي من بث Binance المباشر فقط.</p></div>
+        <div class="panel stat"><h2>أدنى سعر (24س)</h2><div class="v small" id="lo">غير متاح بعد</div><p class="hint">تأتي من بث Binance المباشر فقط.</p></div>
+        <div class="panel stat"><h2>آخر تحديث</h2><div class="v small"><span id="upd" class="num">—</span></div><p class="hint">وقت الخادم عند آخر قراءة. <br>المصدر: <span id="src">Binance Spot (عبر خادمنا)</span></p></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <h2>حركة السعر منذ فتح الصفحة</h2>
+      <div id="chartbox">
+        <svg id="chart" viewBox="0 0 600 240" preserveAspectRatio="none" aria-label="رسم بياني لحركة السعر"></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <p class="hint">يُرسم من القراءات التي وصلت أثناء بقاء الصفحة مفتوحة. التاريخ الكامل يحتاج قاعدة بيانات على الخادم (المرحلة التالية). مرّر إصبعك أو المؤشر على الخط لرؤية القيمة.</p>
+    </div>
+
+    <div class="grid" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <div class="pending"><b>ضغط المشترين مقابل البائعين</b>غير متاح حالياً — يحتاج جمع الصفقات ودفتر الأوامر.</div>
+      <div class="pending"><b>حالة السيولة</b>غير متاح حالياً — يحتاج بيانات عمق السوق.</div>
+      <div class="pending"><b>اتجاه السوق والتنبيهات</b>غير متاح حالياً — تُبنى بعد تخزين البيانات التاريخية.</div>
+    </div>
+  </section>
+
+  <!-- باقي الأقسام: هيكل جاهز -->
+  <section class="view" id="v-chart"></section>
+  <section class="view" id="v-pressure"></section>
+  <section class="view" id="v-liquidity"></section>
+  <section class="view" id="v-signals"></section>
+
+  <section class="view" id="v-forecast">
+    <div class="grid horizons">
+      <div class="panel"><h2>توقع 5 دقائق</h2><div class="pending">التوقع غير متاح حالياً — النموذج قيد التطوير والاختبار</div></div>
+      <div class="panel"><h2>توقع 15 دقيقة</h2><div class="pending">التوقع غير متاح حالياً — النموذج قيد التطوير والاختبار</div></div>
+      <div class="panel"><h2>توقع 60 دقيقة</h2><div class="pending">التوقع غير متاح حالياً — النموذج قيد التطوير والاختبار</div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-log"></section>
+  <section class="view" id="v-perf"></section>
+  <section class="view" id="v-learning"></section>
+
+  <section class="view" id="v-server">
+    <div class="panel">
+      <h2>حالة الخادم ومصادر البيانات</h2>
+      <dl>
+        <dt>عنوان الواجهة</dt><dd><span class="num" id="apiUrl"></span></dd>
+        <dt>حالة الاتصال</dt><dd id="sConn">—</dd>
+        <dt>حالة الخادم (status)</dt><dd><span class="num" id="sStatus">—</span></dd>
+        <dt>الرمز</dt><dd><span class="num" id="sSym">—</span></dd>
+        <dt>وقت الخادم</dt><dd><span class="num" id="sTime">—</span></dd>
+        <dt>زمن الاستجابة</dt><dd><span class="num" id="sLat">—</span></dd>
+        <dt>آخر خطأ</dt><dd id="sErr">لا يوجد</dd>
+        <dt>مصدر البيانات</dt><dd>Binance Spot <span class="tag">Spot فقط</span></dd>
+      </dl>
+      <p class="hint">OKX وCoinbase وبيانات Futures (التمويل، الفائدة المفتوحة، التصفية) غير موصولة بعد. سيُعرض مصدر كل مؤشر بوضوح عند إضافتها.</p>
+      <p style="margin-top:12px"><button id="refresh">تحديث الآن</button></p>
+    </div>
+  </section>
+</main>
+
+<footer>للتحليل فقط. المنصة لا تنفذ صفقات ولا تملك أي صلاحية تداول، والقرار يدوي بالكامل. ليست نصيحة مالية.</footer>
+
+<script>
+/* ============ الإعدادات ============ */
+const CONFIG = {
+  API_URL: "https://btc-early-signal.duckdns.org/api/status",
+  POLL_MS: 5000,        // فترة التحديث
+  STALE_AFTER_S: 30,    // بعدها تُعتبر البيانات قديمة
+  MAX_POINTS: 360,      // عدد النقاط في الرسم
+  WS_URL: "wss://stream.binance.com:9443/ws/btcusdt@ticker" // بث مباشر عام من Binance Spot (بدون مفاتيح)
+};
+
+/* ============ الأقسام ============ */
+const SECTIONS = [
+  ["market","لوحة السوق"],["chart","الرسم والتحليل الفني"],["pressure","ضغط الشراء والبيع"],
+  ["liquidity","السيولة ودفتر الأوامر"],["signals","الإشارات المبكرة"],["forecast","التوقعات"],
+  ["log","سجل التوقعات"],["perf","الدقة والأداء"],["learning","التعلم والنماذج"],["server","الخادم والمصادر"]
+];
+const PLACEHOLDERS = {
+  chart:"شموع وتحليل فني — يحتاج تخزين الشموع على الخادم.",
+  pressure:"قياس ضغط الشراء والبيع — يحتاج جمع الصفقات الفعلية وحجم الشراء والبيع.",
+  liquidity:"السيولة ودفتر الأوامر — يحتاج بيانات Order Book وعمق السوق.",
+  signals:"الإشارات المبكرة — لن تظهر إشارة قبل توفر بيانات كافية تدعمها.",
+  log:"سجل التوقعات — يبدأ عند تشغيل نموذج التوقع وتخزين كل توقع.",
+  perf:"دقة النظام — تُحسب من توقعات مكتملة فقط، لكل أفق زمني على حدة.",
+  learning:"التعلم وإصدارات النماذج — لا يوجد نموذج مفعّل حالياً."
+};
+for (const k in PLACEHOLDERS){
+  document.getElementById("v-"+k).innerHTML =
+    '<div class="panel"><h2>'+SECTIONS.find(s=>s[0]===k)[1]+'</h2><div class="pending"><b>قيد التطوير</b>'+PLACEHOLDERS[k]+'</div></div>';
+}
+const nav = document.getElementById("nav");
+nav.innerHTML = SECTIONS.map(s=>'<a href="#'+s[0]+'" data-k="'+s[0]+'">'+s[1]+'</a>').join("");
+function route(){
+  const k = (location.hash||"#market").slice(1);
+  const key = SECTIONS.some(s=>s[0]===k) ? k : "market";
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on", v.id==="v-"+key));
+  nav.querySelectorAll("a").forEach(a=>{ if(a.dataset.k===key) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  if(key==="market") drawChart();
+}
+addEventListener("hashchange", route);
+
+/* ============ الحالة ============ */
+const $ = id => document.getElementById(id);
+const state = { points:[], lastPrice:null, lastOkAt:null, failures:0, timer:null, busy:false, ws:null, wsFails:0, lastWsAt:0, lastPollAt:0 };
+const isLive = () => state.ws && state.ws.readyState===1 && Date.now()-state.lastWsAt < 10000;
+$("apiUrl").textContent = CONFIG.API_URL;
+
+const fmtUSD = n => Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtCompact = n => Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
+const fmtTime = d => d.toLocaleTimeString("en-GB",{hour12:false});
+
+function parseServerTime(v){
+  if(v==null) return null;
+  if(typeof v==="number") return new Date(v < 1e12 ? v*1000 : v);
+  const d = new Date(v);
+  return isNaN(d) ? null : d;
+}
+function setConn(cls, text){
+  $("conn").className = "conn "+cls;
+  $("connText").textContent = text;
+  $("sConn").textContent = text;
+}
+function showBanner(msg){
+  const b=$("banner");
+  if(msg){ b.textContent=msg; b.classList.add("on"); } else b.classList.remove("on");
+}
+
+/* ============ جلب البيانات ============ */
+async function fetchStatus(){
+  if(state.busy) return;
+  state.busy = true;
+  state.lastPollAt = Date.now();
+  const t0 = performance.now();
+  const ctrl = new AbortController();
+  const to = setTimeout(()=>ctrl.abort(), 8000);
+  try{
+    const res = await fetch(CONFIG.API_URL, {cache:"no-store", signal:ctrl.signal});
+    if(!res.ok) throw new Error("استجابة غير ناجحة من الخادم: HTTP "+res.status);
+    const d = await res.json();
+    $("sLat").textContent = Math.round(performance.now()-t0)+" ms";
+    $("sStatus").textContent = d.status ?? "—";
+    $("sSym").textContent = d.symbol ?? "—";
+    if(d.status !== "connected") throw new Error("الخادم يعيد الحالة: "+(d.status ?? "غير معروفة")+" — تعذّر جلب بيانات Binance.");
+    const price = Number(d.price);
+    if(!isFinite(price)) throw new Error("قيمة السعر غير صالحة في استجابة الخادم.");
+    render(d, price);
+    state.failures = 0;
+    state.lastOkAt = Date.now();
+    $("sErr").textContent = "لا يوجد";
+  }catch(e){
+    state.failures++;
+    const msg = e.name==="AbortError" ? "انتهت مهلة الاتصال بالخادم." :
+      (e instanceof TypeError ? "تعذّر الوصول إلى الخادم. تحقق من الشبكة، أو من إعداد CORS على الخادم." : e.message);
+    $("sErr").textContent = fmtTime(new Date())+" — "+msg;
+    if(isLive()){
+      showBanner("الأسعار تصل مباشرة من Binance، لكن خادمنا لا يستجيب: "+msg);
+    } else {
+      setConn("bad","غير متصل");
+      showBanner("البيانات المعروضة غير مباشرة. "+msg+(state.lastPrice!=null?" آخر سعر معروف قديم.":""));
+    }
+    console.error("[BTC Early Signal]", e);
+  }finally{
+    clearTimeout(to);
+    state.busy = false;
+  }
+}
+
+function render(d, price, live){
+  if(!live && isLive()){ /* البث المباشر هو المصدر الحالي؛ استجابة الخادم لا تغيّر العرض */
+    const t = parseServerTime(d.server_time);
+    $("sTime").textContent = t ? t.toISOString().replace("T"," ").slice(0,19)+" UTC" : String(d.server_time ?? "—");
+    showBanner("");
+    return;
+  }
+  const prev = state.lastPrice;
+  state.lastPrice = price;
+  const chg = Number(d.change_24h);
+  const up = chg >= 0;
+
+  const pEl = $("price");
+  pEl.innerHTML = '<span class="num">$'+fmtUSD(price)+'</span>';
+  pEl.className = "price " + (prev==null || price===prev ? "" : (price>prev?"up":"down"));
+
+  const cEl = $("chg");
+  if(isFinite(chg)){
+    cEl.innerHTML = '<span class="num">'+(up?"+":"")+chg.toFixed(2)+'%</span> '+(up?"▲":"▼");
+    cEl.className = "chg "+(up?"up":"down");
+  } else { cEl.innerHTML = '<span class="num">—</span>'; cEl.className="chg"; }
+
+  $("vol").textContent = isFinite(Number(d.volume_24h)) ? fmtCompact(d.volume_24h) : "—";
+
+  const st = parseServerTime(d.server_time);
+  const shown = st || new Date();
+  $("upd").textContent = fmtTime(shown);
+  $("sTime").textContent = st ? st.toISOString().replace("T"," ").slice(0,19)+" UTC" : String(d.server_time ?? "—");
+
+  const ageS = st ? (Date.now()-st.getTime())/1000 : 0;
+  if(st && ageS > CONFIG.STALE_AFTER_S){
+    setConn("stale","بيانات قديمة");
+    showBanner("وقت الخادم متأخر بنحو "+Math.round(ageS)+" ثانية، فالبيانات ليست مباشرة.");
+  } else {
+    setConn("ok", live ? "مباشر — WebSocket" : "متصل — مباشر");
+    showBanner("");
+  }
+
+  $("src").textContent = live ? "Binance Spot — بث مباشر (WebSocket) من Binance" : "Binance Spot (عبر خادمنا)";
+  if(!live){ $("hi").textContent="غير متاح بعد"; $("lo").textContent="غير متاح بعد"; }
+  state.points.push({t:Date.now(), p:price});
+  if(state.points.length > CONFIG.MAX_POINTS) state.points.shift();
+  drawChart();
+}
+
+/* ============ الرسم البياني ============ */
+const svg = $("chart");
+let hoverIdx = null;
+function drawChart(){
+  const pts = state.points;
+  if(!$("v-market").classList.contains("on")) return;
+  const W=600,H=240,padT=14,padB=18;
+  if(pts.length<2){
+    svg.innerHTML = '<text x="300" y="120" fill="#8fa0c0" font-size="14" text-anchor="middle">بانتظار قراءات كافية لرسم الخط…</text>';
+    return;
+  }
+  const ps = pts.map(x=>x.p);
+  let lo=Math.min(...ps), hi=Math.max(...ps);
+  if(hi===lo){ hi+=1; lo-=1; }
+  const x = i => (i/(pts.length-1))*W;
+  const y = p => padT + (1-(p-lo)/(hi-lo))*(H-padT-padB);
+  const rising = ps[ps.length-1] >= ps[0];
+  const col = rising ? "#22c55e" : "#ef4444";
+  const line = pts.map((q,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(q.p).toFixed(1)).join(" ");
+  let g = "";
+  for(let k=0;k<4;k++){
+    const gy = padT + k*(H-padT-padB)/3;
+    g += '<line x1="0" x2="'+W+'" y1="'+gy+'" y2="'+gy+'" stroke="#23314f" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+  }
+  g += '<path d="'+line+' L'+W+' '+H+' L0 '+H+' Z" fill="'+col+'" opacity=".08"/>';
+  g += '<path d="'+line+'" fill="none" stroke="'+col+'" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+  if(hoverIdx!=null && pts[hoverIdx]){
+    const hx=x(hoverIdx), hy=y(pts[hoverIdx].p);
+    g += '<line x1="'+hx+'" x2="'+hx+'" y1="0" y2="'+H+'" stroke="#38bdf8" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+    g += '<circle cx="'+hx+'" cy="'+hy+'" r="4" fill="#38bdf8" vector-effect="non-scaling-stroke"/>';
+  }
+  svg.innerHTML = g;
+  const i = hoverIdx ?? pts.length-1;
+  $("tip").innerHTML = '<span class="num">$'+fmtUSD(pts[i].p)+'</span> · <span class="num">'+fmtTime(new Date(pts[i].t))+'</span> · أدنى <span class="num">'+fmtUSD(lo)+'</span> / أعلى <span class="num">'+fmtUSD(hi)+'</span>';
+}
+function onMove(ev){
+  const pts = state.points; if(pts.length<2) return;
+  const r = svg.getBoundingClientRect();
+  const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX);
+  /* الرسم يسير من اليسار (الأقدم) إلى اليمين (الأحدث) */
+  const f = Math.min(1,Math.max(0,(cx-r.left)/r.width));
+  hoverIdx = Math.round(f*(pts.length-1));
+  drawChart();
+}
+svg.addEventListener("pointermove", onMove);
+svg.addEventListener("pointerleave", ()=>{ hoverIdx=null; drawChart(); });
+
+/* ============ البث المباشر (Binance Spot ticker) ============ */
+function renderLive(d){
+  const price = Number(d.c);
+  if(!isFinite(price)) return;
+  state.lastWsAt = Date.now();
+  state.lastOkAt = state.lastWsAt;
+  render({change_24h:d.P, volume_24h:d.v, server_time:d.E}, price, true);
+  const hi=Number(d.h), lo=Number(d.l);
+  if(isFinite(hi)) $("hi").innerHTML = '<span class="num">$'+fmtUSD(hi)+'</span>';
+  if(isFinite(lo)) $("lo").innerHTML = '<span class="num">$'+fmtUSD(lo)+'</span>';
+}
+function connectWS(){
+  let ws;
+  try{ ws = new WebSocket(CONFIG.WS_URL); }catch(e){ console.error(e); return scheduleWS(); }
+  state.ws = ws;
+  ws.onopen = () => { state.wsFails = 0; };
+  ws.onmessage = ev => { try{ renderLive(JSON.parse(ev.data)); }catch(e){ console.error("[WS]", e); } };
+  const lost = () => {
+    if(state.ws !== ws) return;
+    state.ws = null;
+    console.warn("[BTC Early Signal] انقطع البث المباشر، العودة إلى الخادم.");
+    scheduleWS();
+    fetchStatus();
+  };
+  ws.onclose = lost; ws.onerror = lost;
+}
+function scheduleWS(){
+  state.wsFails++;
+  setTimeout(connectWS, Math.min(30000, 1000*Math.pow(2, state.wsFails)));
+}
+
+/* ============ التشغيل ============ */
+function start(){
+  connectWS();
+  fetchStatus();
+  /* مع البث المباشر نفحص الخادم كل 30 ثانية فقط؛ بدونه كل 5 ثوانٍ */
+  state.timer = setInterval(()=>{
+    if(document.hidden) return;
+    if(!isLive() || Date.now()-state.lastPollAt > 30000) fetchStatus();
+  }, CONFIG.POLL_MS);
+}
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) fetchStatus(); });
+$("refresh").addEventListener("click", fetchStatus);
+setInterval(()=>{ /* كشف التقادم حتى لو لم تصل استجابات */
+  if(state.lastOkAt && Date.now()-state.lastOkAt > CONFIG.STALE_AFTER_S*1000 && !$("conn").classList.contains("bad")){
+    setConn("stale","بيانات قديمة");
+  }
+}, 5000);
+route();
+start();
+</script>
+</body>
+</html>
