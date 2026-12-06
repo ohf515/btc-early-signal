@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BTC Early Signal</title>
+<style>
+:root{color-scheme:dark;--bg:#090e18;--panel:#121c2c;--line:#24334a;--muted:#91a2ba;--green:#20d69a;--red:#ff647c;--blue:#6ba8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#edf3ff;font-family:Arial,sans-serif}
+header{padding:22px max(16px,calc((100% - 1100px)/2));border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:22px;margin:0} .sub{color:var(--muted);font-size:12px;margin-top:6px}
+.status{font-size:12px;color:var(--green)}
+main{max-width:1100px;margin:auto;padding:20px 16px 50px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
+.label{font-size:13px;color:var(--muted)}
+.price{font-size:clamp(27px,5vw,40px);font-weight:bold;margin:13px 0 7px;direction:ltr;text-align:right}
+.bigdir{font-size:27px;font-weight:bold;margin:12px 0}
+.green{color:var(--green)} .red{color:var(--red)} .blue{color:var(--blue)}
+.meta{font-size:12px;color:var(--muted);line-height:1.9}
+h2{font-size:18px;margin:28px 0 13px}
+.horizons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.hcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 11px;min-width:0}
+.hcard h3{font-size:14px;margin:0 0 13px}
+.hcard .dir{font-size:19px;font-weight:bold;margin-bottom:8px}
+.hcard .confidence{font-size:20px;margin:7px 0}
+table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+th,td{padding:12px 10px;text-align:right;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:normal}
+.tablewrap{overflow-x:auto}
+.note{color:var(--muted);font-size:12px;line-height:1.8;margin-top:14px}
+.footer{color:var(--muted);font-size:12px;text-align:center;margin-top:30px}
+@media(max-width:750px){.horizons{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){header{padding:17px 13px}main{padding:14px 12px}.panel{padding:14px}.grid{gap:9px}.horizons{gap:8px}.hcard{padding:12px 9px}}
+
+<style>
+.monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0}
+.monitor-card{background:#101b2b;border:1px solid #26364c;border-radius:12px;padding:12px}
+.monitor-card b{display:block;font-size:21px;margin-top:7px}
+.monitor-table{width:100%;border-collapse:collapse;min-width:560px}
+.monitor-table th,.monitor-table td{padding:10px 8px;border-bottom:1px solid #26364c;text-align:right;font-size:13px}
+.monitor-scroll{overflow-x:auto}
+.monitor-note{font-size:12px;color:#9eafc4;line-height:1.7;margin-top:10px}
+.monitor-ok{color:#39d98a}.monitor-bad{color:#ff6878}
+</style>
+
+</style>
+</head>
+<body>
+<header>
+ <div><h1>BTC Early Signal</h1><div class="sub">نظام مراقبة وتحليل BTC/USDT</div></div>
+ <div class="status" id="connection">● جارٍ الاتصال</div>
+</header>
+<main>
+ <div class="grid">
+  <section class="panel">
+   <div class="label">سعر Bitcoin الحالي</div>
+   <div class="price" id="price">—</div>
+   <div class="meta">USDT · <span id="change">—</span> خلال 24 ساعة</div>
+   <div class="meta">حجم التداول: <span id="volume">—</span> BTC</div>
+  </section>
+  <section class="panel">
+   <div class="label">أحدث توقع للنموذج · 30 ثانية</div>
+   <div class="bigdir" id="mainDirection">بانتظار التوقع</div>
+   <div class="meta">الثقة: <b id="mainConfidence">—</b></div>
+   <div class="meta">سعر الدخول المرجعي: <span id="mainEntry">—</span> USDT</div>
+   <div class="meta">وقت التوقع: <span id="mainTime">—</span></div>
+  </section>
+ </div>
+
+ <h2>التوقعات المباشرة</h2>
+ <div class="horizons" id="horizons">
+  <div class="hcard">جارٍ تحميل التوقعات...</div>
+ </div>
+
+ <h2>نتائج النموذج حسب المدة</h2>
+ <section class="panel tablewrap">
+  <table>
+   <thead><tr><th>المدة</th><th>مكتملة</th><th>صحيحة</th><th>الدقة</th><th>متوسط العائد الخام</th></tr></thead>
+   <tbody id="results"><tr><td colspan="5">جارٍ تحميل النتائج...</td></tr></tbody>
+  </table>
+  <div class="note">الدقة محسوبة من التوقعات المكتملة. التوقعات التي تُسجل كل ثانية متداخلة وليست تجارب مستقلة. متوسط العائد محسوب من سعر منتصف السوق قبل الرسوم والانزلاق، وليس ربحاً محققاً.</div>
+ </section>
+
+ <h2>حالة النظام</h2>
+ <section class="panel">
+  <div class="meta" id="system">جارٍ قراءة حالة النظام...</div>
+  <div class="meta">التداول الآلي: <b class="green">مغلق</b></div>
+  <div class="meta">آخر تحديث للوحة: <span id="updated">—</span></div>
+ </section>
+ 
+<section class="panel tablewrap" id="monitorPanel">
+ <h2>مراقبة النظام وتحليل الأخطاء</h2>
+ <div class="meta" id="monitorState">جارٍ تحميل بيانات المراقبة...</div>
+ <div class="monitor-grid" id="monitorCards"></div>
+ <h3>الأخطاء المسجلة حسب مدة التوقع</h3>
+ <div class="monitor-scroll">
+  <table class="monitor-table">
+   <thead><tr><th>المدة</th><th>توقعات خاطئة</th><th>متوسط الحركة السعرية</th><th>أكبر حركة</th></tr></thead>
+   <tbody id="monitorTotals"><tr><td colspan="4">جارٍ التحميل...</td></tr></tbody>
+  </table>
+ </div>
+ <h3>آخر التوقعات الخاطئة</h3>
+ <div class="monitor-scroll">
+  <table class="monitor-table">
+   <thead><tr><th>الوقت</th><th>المدة</th><th>المتوقع</th><th>الفعلي</th><th>سعر الدخول</th><th>السعر الفعلي</th><th>العائد الخام</th></tr></thead>
+   <tbody id="monitorRecent"><tr><td colspan="7">جارٍ التحميل...</td></tr></tbody>
+  </table>
+ </div>
+ <h3>حالة الخدمات</h3>
+ <div class="monitor-scroll">
+  <table class="monitor-table">
+   <thead><tr><th>الخدمة</th><th>الحالة</th><th>عمر آخر تحديث</th></tr></thead>
+   <tbody id="monitorServices"><tr><td colspan="3">جارٍ التحميل...</td></tr></tbody>
+  </table>
+ </div>
+ <div class="monitor-note">
+  ملاحظة: متوسط الحركة السعرية هو مقدار تحرك السعر من سعر الدخول في التوقعات الخاطئة، وليس خطأً في سعر مستهدف.
+  التوقعات تصدر بصورة متداخلة كل ثانية، لذلك لا تمثل كل واحدة تجربة مستقلة.
+  مؤشرات آخر دقيقة منفصلة عن الدقة التراكمية، ولا تمثل ربحاً بعد الرسوم والانزلاق السعري.
+ </div>
+ <div class="meta">آخر تحديث للمراقبة: <span id="monitorUpdated">—</span></div>
+</section>
+
+<div class="footer">BTC Early Signal · مراقبة مباشرة على مدار الساعة · التداول اليدوي فقط</div>
+</main>
+<script>
+const API="https://btc-early-signal.duckdns.org/api";
+const durations={"30":"30 ثانية","60":"دقيقة","120":"دقيقتان","180":"3 دقائق","300":"5 دقائق"};
+const $=id=>document.getElementById(id);
+const fmt=(v,n=2)=>v==null?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:n,maximumFractionDigits:n});
+const time=v=>v?new Date(v).toLocaleTimeString("de-DE"):"—";
+const direction=p=>p==="1"||p===1?["صعود ↑","green"]:p==="-1"||p===-1?["هبوط ↓","red"]:["محايد","blue"];
+
+async function load(){
+ try{
+  const [market,pred,stats]=await Promise.all([
+   fetch(API+"/status").then(r=>{if(!r.ok)throw Error("market");return r.json()}),
+   fetch(API+"/live-predictions/latest").then(r=>{if(!r.ok)throw Error("predictions");return r.json()}),
+   fetch(API+"/live-predictions/status").then(r=>{if(!r.ok)throw Error("stats");return r.json()})
+  ]);
+  $("connection").textContent="● الخادم متصل";
+  $("price").textContent=fmt(market.price,2);
+  $("change").textContent=fmt(market.change_24h,2)+"%";
+  $("volume").textContent=fmt(market.volume_24h,2);
+  const rows=pred.predictions||[];
+  const p30=rows.find(x=>Number(x.horizon_seconds)===30);
+  if(p30){
+   const [d,c]=direction(p30.predicted_class);
+   $("mainDirection").textContent=d;$("mainDirection").className="bigdir "+c;
+   $("mainConfidence").textContent=fmt(p30.confidence_percent)+"%";
+   $("mainEntry").textContent=fmt(p30.entry_price);
+   $("mainTime").textContent=time(p30.time);
+  }
+  $("horizons").innerHTML=Object.keys(durations).map(k=>{
+   const p=rows.find(x=>String(x.horizon_seconds)===k);
+   if(!p)return `<div class="hcard"><h3>${durations[k]}</h3><div class="meta">لا يوجد توقع</div></div>`;
+   const [d,c]=direction(p.predicted_class);
+   const state=p.status==="PENDING"?"بانتظار التقييم":p.status==="COMPLETE"?(p.correct===1?"النتيجة صحيحة":"النتيجة خاطئة"):"بيانات غير كافية";
+   return `<div class="hcard"><h3>${durations[k]}</h3><div class="dir ${c}">${d}</div><div class="label">ثقة النموذج</div><div class="confidence">${fmt(p.confidence_percent)}%</div><div class="meta">السعر المرجعي: ${fmt(p.entry_price)}</div><div class="meta">${state}</div><div class="meta">موعد التقييم: ${time(p.target_time)}</div></div>`;
+  }).join("");
+  const h=stats.horizons||{};
+  $("results").innerHTML=Object.keys(durations).map(k=>{
+   const x=h[k]||{};
+   return `<tr><td>${durations[k]}</td><td>${fmt(x.completed,0)}</td><td>${fmt(x.correct,0)}</td><td>${x.accuracy_percent==null?"—":fmt(x.accuracy_percent)+"%"}</td><td>${x.average_return_bps==null?"—":fmt(x.average_return_bps,3)+" bps"}</td></tr>`;
+  }).join("");
+  $("system").textContent=`خدمة التوقعات: ${stats.prediction_service==="live"?"تعمل مباشرة":"غير متاحة"} · التوقعات المسجلة: ${fmt(h["30"]?.total,0)} لكل مدة تقريباً · التوقعات قيد الانتظار: ${Object.values(h).reduce((a,x)=>a+Number(x.pending||0),0)}`;
+  $("updated").textContent=new Date().toLocaleTimeString("de-DE");
+ }catch(e){
+  $("connection").textContent="● تعذر الاتصال";
+  $("connection").className="red";
+  $("system").textContent="تعذر تحميل بيانات النظام: "+e.message;
+ }
+}
+
+async function loadMonitor(){
+ try{
+  const [summary,errors]=await Promise.all([
+   fetch(API+"/monitor/summary").then(r=>{if(!r.ok)throw Error("monitor summary");return r.json()}),
+   fetch(API+"/monitor/errors?limit=12").then(r=>{if(!r.ok)throw Error("monitor errors");return r.json()})
+  ]);
+  if(summary.status!=="ok"||errors.status!=="ok")throw Error("بيانات المراقبة غير مكتملة");
+
+  const h=summary.error_totals||[];
+  $("monitorCards").innerHTML=`
+   <div class="monitor-card"><span>الأعطال المفتوحة</span><b>${fmt(summary.open_incidents,0)}</b></div>
+   <div class="monitor-card"><span>الخدمات المفحوصة</span><b>${fmt((summary.checks||[]).length,0)}</b></div>
+   <div class="monitor-card"><span>التوقعات الخاطئة المسجلة</span><b>${fmt(h.reduce((a,x)=>a+Number(x.wrong_count||0),0),0)}</b></div>`;
+
+  $("monitorTotals").innerHTML=h.map(x=>`
+   <tr><td>${durations[String(x.horizon_seconds)]||x.horizon_seconds+" ثانية"}</td>
+   <td>${fmt(x.wrong_count,0)}</td>
+   <td>${fmt(x.avg_abs_error)} USDT</td>
+   <td>${fmt(x.max_abs_error)} USDT</td></tr>`).join("")||'<tr><td colspan="4">لا توجد بيانات</td></tr>';
+
+  const dir=x=>Number(x)===1?"صعود":Number(x)===-1?"هبوط":"محايد";
+  $("monitorRecent").innerHTML=(errors.recent_errors||[]).map(x=>`
+   <tr><td>${time(new Date(Number(x.prediction_time_ms)).toISOString())}</td>
+   <td>${durations[String(x.horizon_seconds)]||x.horizon_seconds+" ثانية"}</td>
+   <td>${dir(x.predicted_class)}</td><td>${dir(x.actual_class)}</td>
+   <td>${fmt(x.entry_mid)}</td><td>${fmt(x.actual_price)}</td>
+   <td>${fmt(x.actual_return_bps)} bps</td></tr>`).join("")||'<tr><td colspan="7">لا توجد أخطاء</td></tr>';
+
+  $("monitorServices").innerHTML=(summary.checks||[]).map(x=>`
+   <tr><td>${x.component||"—"}</td><td>${x.status||"—"}</td>
+   <td>${x.age_seconds==null?"—":fmt(x.age_seconds,0)+" ثانية"}</td></tr>`).join("")||'<tr><td colspan="3">لا توجد فحوصات</td></tr>';
+
+  $("monitorState").textContent="المراقب يعمل · الأعطال المفتوحة: "+summary.open_incidents;
+  $("monitorUpdated").textContent=new Date().toLocaleTimeString("de-DE");
+ }catch(e){
+  $("monitorState").textContent="تعذر تحميل بيانات المراقبة: "+e.message;
+  $("monitorState").className="meta monitor-bad";
+ }
+}
+
+load();setInterval(load,5000);loadMonitor();setInterval(loadMonitor,5000);
+</script>
+</body>
+</html>
