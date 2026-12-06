@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>BTC Early Signal</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--muted:#93a4ba;--text:#edf3fb;--line:#26364d;--green:#32d296;--red:#ff667a;--yellow:#f6c65b;--blue:#77b7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101c30,#090f1a 55%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif}
+main{max-width:1050px;margin:auto;padding:20px 15px 40px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:23px;margin:0 0 5px}.sub{color:var(--muted);font-size:13px}.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}.dot{width:9px;height:9px;border-radius:50%;background:var(--yellow)}.dot.on{background:var(--green);box-shadow:0 0 12px #32d29688}.dot.off{background:var(--red)}
+button{border:1px solid #38506e;background:#1a2a40;color:var(--text);border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.card{background:linear-gradient(145deg,#17253a,#111b2b);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}.wide{grid-column:span 2}.label{font-size:12px;color:var(--muted);margin-bottom:9px}.value{font-size:clamp(20px,4vw,29px);font-weight:750;letter-spacing:-.5px;direction:ltr;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.small{font-size:12px;color:var(--muted);margin-top:7px}.green{color:var(--green)}.red{color:var(--red)}.yellow{color:var(--yellow)}.blue{color:var(--blue)}
+h2{font-size:16px;margin:0 0 14px}.section{margin-top:13px}.signal{font-size:21px;font-weight:750}.meter{height:9px;border-radius:20px;background:#27364a;overflow:hidden;display:flex;margin-top:12px}.buybar{background:var(--green);width:50%}.sellbar{background:var(--red);width:50%}.rows{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rowline{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #26364d;font-size:13px}.rowline:last-child{border:0}.mono{font-variant-numeric:tabular-nums;direction:ltr}.notice{border:1px solid #65552c;background:#2b2516;color:#f4dfaa;border-radius:12px;padding:12px 14px;font-size:12px;line-height:1.7;margin-top:14px}
+footer{color:var(--muted);font-size:11px;line-height:1.8;margin-top:15px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:span 2}.value{font-size:23px}}
+@media(max-width:390px){main{padding:14px 10px}.card{padding:12px}.value{font-size:20px}}
+</style>
+</head>
+<body>
+<main>
+ <div class="top">
+  <div><h1>BTC Early Signal</h1><div class="sub">مراقبة وتحليل سوق البيتكوين — BTC/USDT</div></div>
+  <div style="display:flex;align-items:center;gap:12px"><div class="status"><span id="dot" class="dot"></span><span id="status">جارٍ الاتصال...</span></div><button id="reconnect">إعادة الاتصال</button></div>
+ </div>
+ <div class="grid">
+  <section class="card wide"><div class="label">السعر المباشر · Binance Spot</div><div class="value" id="price">—</div><div class="small" id="change">بانتظار بيانات السوق</div></section>
+  <section class="card"><div class="label">حجم التداول خلال 24 ساعة</div><div class="value" id="volume">—</div><div class="small">القيمة المقومة بـ USDT</div></section>
+  <section class="card"><div class="label">آخر تحديث</div><div class="value" id="updated" style="font-size:18px">—</div><div class="small">حسب توقيت جهازك</div></section>
+  <section class="card"><div class="label">ضغط الشراء خلال 60 ثانية</div><div class="value green" id="buy">—</div><div class="small">قيمة الصفقات المنفذة</div></section>
+  <section class="card"><div class="label">ضغط البيع خلال 60 ثانية</div><div class="value red" id="sell">—</div><div class="small">قيمة الصفقات المنفذة</div></section>
+  <section class="card"><div class="label">توازن دفتر الأوامر</div><div class="value" id="imbalance">—</div><div class="small">أفضل 10 مستويات شراء مقابل بيع</div></section>
+  <section class="card"><div class="label">فرق أفضل سعرين</div><div class="value" id="spread">—</div><div class="small">Bid / Ask spread</div></section>
+  <section class="card wide"><h2>قراءة أولية لتدفق السوق</h2><div class="signal yellow" id="signal">نجمع البيانات...</div><div class="small" id="signalwhy">نحتاج عينة كافية قبل إصدار إشارة.</div><div class="meter"><div class="buybar" id="buybar"></div><div class="sellbar" id="sellbar"></div></div><div class="rows"><div class="small">ضغط الشراء: <b id="buyshare">—</b></div><div class="small" style="text-align:left">ضغط البيع: <b id="sellshare">—</b></div></div></section>
+  <section class="card wide"><h2>التوقع السعري</h2><div class="signal blue">لم يتم تفعيله بعد</div><div class="small">لن نعرض هدفاً رقمياً قبل جمع سجل كافٍ من البيانات واختبار نموذج التنبؤ تاريخياً. هذا يمنع اختلاق توقعات غير موثوقة.</div></section>
+  <section class="card wide"><h2>دفتر الأوامر — أقرب مستويات</h2><div class="rows"><div><div class="small green">طلبات الشراء</div><div id="bids"></div></div><div><div class="small red">طلبات البيع</div><div id="asks"></div></div></div></section>
+ </div>
+ <div class="notice"><b>تنبيه:</b> هذه نسخة أولى لجمع بيانات السوق العامة فقط. الإشارة الحالية قاعدة وصفية تجريبية وليست توصية شراء أو بيع ولا تنبؤاً مضموناً. لا يوجد تداول آلي، ولا نطلب مفاتيح API أو بيانات دخول.</div>
+ <footer>مصدر البيانات: Binance Spot public market streams (ticker، aggTrade، depth10). يجب إبقاء الصفحة مفتوحة لاستمرار التحديث في هذه النسخة. الأسعار بعملة USDT وقد تختلف قليلاً عن USD.</footer>
+</main>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ let ws=null, trades=[], latestBook=null, connected=false, startedAt=0, reconnectTimer=null;
+ const fmt = (n,d=2) => Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+ const compact = n => n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(2)+'K':fmt(n,2);
+ function status(text,kind){$('status').textContent=text;$('dot').className='dot '+kind;}
+ function connect(){
+  if(ws){try{ws.close()}catch(e){}}
+  clearTimeout(reconnectTimer); status('جارٍ الاتصال...', '');
+  const streams='btcusdt@ticker/btcusdt@aggTrade/btcusdt@depth10@100ms';
+  ws=new WebSocket('wss://stream.binance.com:9443/stream?streams='+streams);
+  ws.onopen=()=>{connected=true;startedAt=Date.now();status('متصل — بيانات مباشرة','on')};
+  ws.onmessage=e=>{
+   let msg;try{msg=JSON.parse(e.data)}catch(err){return}
+   const d=msg.data||{}, s=msg.stream||'';
+   if(s.endsWith('@ticker')){
+    const p=Number(d.c), pct=Number(d.P), vol=Number(d.q);
+    $('price').textContent=fmt(p,2)+' USDT';
+    $('change').textContent=(pct>=0?'+':'')+fmt(pct,2)+'% خلال 24 ساعة';
+    $('change').className='small '+(pct>=0?'green':'red');
+    $('volume').textContent=compact(vol);
+    $('updated').textContent=new Date().toLocaleTimeString();
+   } else if(s.endsWith('@aggTrade')){
+    const price=Number(d.p), qty=Number(d.q), value=price*qty;
+    trades.push({t:Number(d.T),v:value,buy:!d.m});
+    const cutoff=Date.now()-60000; trades=trades.filter(x=>x.t>=cutoff);
+    renderFlow();
+   } else if(s.includes('@depth10')){
+    latestBook=d;renderBook();
+   }
+  };
+  ws.onerror=()=>status('مشكلة في الاتصال','off');
+  ws.onclose=()=>{connected=false;status('انقطع الاتصال — إعادة المحاولة','off');reconnectTimer=setTimeout(connect,3000)};
+ }
+ function renderFlow(){
+  const buy=trades.filter(x=>x.buy).reduce((a,x)=>a+x.v,0);
+  const sell=trades.filter(x=>!x.buy).reduce((a,x)=>a+x.v,0);
+  const total=buy+sell, bp=total?100*buy/total:50, sp=100-bp;
+  $('buy').textContent=compact(buy)+' USDT';$('sell').textContent=compact(sell)+' USDT';
+  $('buybar').style.width=bp+'%';$('sellbar').style.width=sp+'%';
+  $('buyshare').textContent=fmt(bp,1)+'%';$('sellshare').textContent=fmt(sp,1)+'%';
+  updateSignal(buy,sell,bp);
+ }
+ function renderBook(){
+  const bids=(latestBook.bids||[]).slice(0,10), asks=(latestBook.asks||[]).slice(0,10);
+  const bq=bids.reduce((a,x)=>a+Number(x[1]),0), aq=asks.reduce((a,x)=>a+Number(x[1]),0);
+  const imb=(bq+aq)?100*bq/(bq+aq):50;
+  $('imbalance').textContent=fmt(imb,1)+'% شراء';
+  const bid=Number(bids[0]?.[0]||0), ask=Number(asks[0]?.[0]||0);
+  $('spread').textContent=bid&&ask?fmt((ask-bid)/((ask+bid)/2)*100,4)+'%':'—';
+  $('bids').innerHTML=bids.slice(0,5).map(x=>'<div class="rowline"><span class="mono green">'+fmt(x[0],1)+'</span><span class="mono">'+fmt(x[1],4)+'</span></div>').join('');
+  $('asks').innerHTML=asks.slice(0,5).map(x=>'<div class="rowline"><span class="mono red">'+fmt(x[0],1)+'</span><span class="mono">'+fmt(x[1],4)+'</span></div>').join('');
+  updateSignal(null,null,null,imb);
+ }
+ let lastBuy=null,lastSell=null,lastBp=null,lastImb=50;
+ function updateSignal(buy,sell,bp,imb){
+  if(buy!==null&&buy!==undefined){lastBuy=buy;lastSell=sell;lastBp=bp}
+  if(imb!==undefined)lastImb=imb;
+  if(Date.now()-startedAt<60000||trades.length<10||lastBp===null||latestBook===null){
+   $('signal').textContent='نجمع البيانات الأولية...';$('signal').className='signal yellow';$('signalwhy').textContent='ننتظر 60 ثانية وعينة صفقات كافية ودفتر أوامر صالح.';return;
+  }
+  const buyStrong=lastBp>=58&&lastImb>=55, sellStrong=lastBp<=42&&lastImb<=45;
+  if(buyStrong){$('signal').textContent='ميل شرائي قصير الأجل';$('signal').className='signal green';$('signalwhy').textContent='ضغط شراء منفذ وتفوق نسبي لطلبات الشراء في دفتر الأوامر.'}
+  else if(sellStrong){$('signal').textContent='ميل بيعي قصير الأجل';$('signal').className='signal red';$('signalwhy').textContent='ضغط بيع منفذ وتفوق نسبي لطلبات البيع في دفتر الأوامر.'}
+  else{$('signal').textContent='محايد / إشارات متضاربة';$('signal').className='signal yellow';$('signalwhy').textContent='لا يوجد توافق كافٍ بين تدفق الصفقات وميزان دفتر الأوامر.'}
+ }
+ $('reconnect').addEventListener('click',connect);
+ connect();
+})();
+</script>
+</body>
+</html>
